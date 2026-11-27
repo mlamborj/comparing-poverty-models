@@ -382,7 +382,7 @@ def build_iwi(
     weights=None,
     *,
     missing="raise",
-    decimals=None,
+    decimals=5,
     include_utensils=False,
     **prepare_options,
 ):

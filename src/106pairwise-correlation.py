@@ -1,3 +1,6 @@
+"""
+This script calculates the pairwise correlation between models for each country and saves the results to a CSV file.
+"""
 import os
 
 import pandas as pd

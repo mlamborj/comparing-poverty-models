@@ -1,3 +1,6 @@
+"""
+This script calculates model performance metrics against the latest DHS benchmarks for each model/country and saves the results to a CSV file.
+"""
 import os
 import warnings
 
@@ -19,8 +22,6 @@ countries = utils.countries["name"].to_list()
 ############################################################################################
 out_path = os.path.join(PROCESSED_DIR, "pixel-wise/quintiles/unpooled")
 
-# load SMOD raster for urban/rural classification
-smod = rxr.open_rasterio(SMOD_FILE, masked=True).squeeze()
 corr_stats = pd.DataFrame()
 class_stats = pd.DataFrame()
 
@@ -38,7 +39,7 @@ for model in MODEL_NAMES + ["Ensemble"]:
         print(f"{country}")
 
         rasters = []
-        aligned = sampling.align_dhs(dhs, smod=smod, model_name=model, country=country)
+        aligned = sampling.align_dhs(dhs, model_name=model, country=country)
 
         # raw values dataframe for DHS and model
         df_1 = (

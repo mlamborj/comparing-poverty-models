@@ -1,3 +1,6 @@
+"""
+This script generates pairwise agreement maps for each country, as well as summary statistics for each map.
+"""
 import os
 from glob import glob
 

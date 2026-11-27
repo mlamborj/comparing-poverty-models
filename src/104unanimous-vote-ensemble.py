@@ -1,3 +1,6 @@
+"""
+This script generates unanimous-vote ensemble maps and spatial agreement maps for each country, as well as summary statistics for each map.
+"""
 import os
 from glob import glob
 
@@ -18,31 +21,23 @@ countries = sampling.countries
 #### Calculate quantiles for each model on a country-by-country basis, then compare
 #### overlapping pixels across models for each country, generating spatial agreement maps
 ############################################################################################
-# countries_list=iter(countries.keys())
-# country=next(countries_list)
-# MODEL_NAMES.remove(
-#     "McCallum"
-# )  # consider only models with continuous-value wealth indices
 
 for country in countries.keys():
     print(f"Processing {country}")
     print("*" * 50)
     # align rasters to each other and resample to the same resolution
     rasters = sampling.spatial_alignment(country, resolution="Lee")
-    # generate mask showing which pixels to include in the analysis (i.e., models overlapping)
-    mask = sampling.coincident_pixels(rasters, full_overlap=False)
+    # generate mask showing which pixels to include in the analysis (i.e., all models overlapping)
+    mask = sampling.coincident_pixels(rasters, full_overlap=True)
     # calculate quantiles for each model
     quantiles = dict()
     for model_name in MODEL_NAMES:
         print(f"Generating wealth quantiles for {model_name}")
 
         da = rasters.sel(model=model_name).squeeze().drop("model")
-        # calculate quantiles, ignoring McCallum's model
+        # # calculate quantiles, ignoring McCallum's model
         quantiles[model_name] = (
-            da
-            if model_name == "McCallum"
-            # else sampling.generate_weighted_quantiles(da, country, q=3)
-            else sampling.generate_quantiles(da, q=5)  # unweighted
+            da if model_name == "McCallum" else sampling.generate_quantiles(da, q=5)
         )
     # stack rasters along the 'model' dimension
     quantiles = (
@@ -52,13 +47,13 @@ for country in countries.keys():
     )
 
     ############################################################################################
-    #### Determine wealth class in overlapping pixels by majority vote and generate maps
+    #### Determine wealth class in overlapping pixels by unanimous vote and generate maps
     ############################################################################################
-    print("Calculating majority vote ensemble")
-    # determine majority class label (i.e., pixel value with majority vote of models)
-    ma.calculate_mode(quantiles, return_freq=False).rio.to_raster(
+    print("Calculating unanimous vote ensemble")
+    # determine unanimous class label (i.e., pixel value with unanimous vote of models)
+    ma.unanimous_mode(quantiles).rio.to_raster(
         os.path.join(
-            INTERIM_DIR, "raster_stacks/partial-overlap", f"{country}_ensemble.tif"
+            INTERIM_DIR, "raster_stacks/full-overlap", f"{country}_ensemble.tif"
         )
     )
     ############################################################################################
@@ -67,9 +62,7 @@ for country in countries.keys():
     print("Calculating spatial agreement\n")
     # determine spatial agreement (i.e., no. of models in agreement per pixel)
     ma.calculate_mode(quantiles, return_freq=True).rio.to_raster(
-        os.path.join(
-            INTERIM_DIR, "raster_stacks/partial-overlap", f"{country}_agrmnt.tif"
-        )
+        os.path.join(INTERIM_DIR, "raster_stacks/full-overlap", f"{country}_agrmnt.tif")
     )
 print("All countries completed.")
 
@@ -78,19 +71,21 @@ print("All countries completed.")
 ####################################################################################
 strata = {1: "rural", 2: "urban", None: "all"}
 # merge all the country ensemble maps into a single raster
-out_path = os.path.join(PROCESSED_DIR, "pixel-wise/quintiles/unpooled/partial-overlap")
+out_path = os.path.join(PROCESSED_DIR, "pixel-wise/quintiles/unpooled/full-overlap")
 raster_dir = glob(
-    os.path.join(INTERIM_DIR, "raster_stacks/partial-overlap", "*_ensemble.tif")
+    os.path.join(INTERIM_DIR, "raster_stacks/full-overlap", "*_ensemble.tif")
 )
 rasters = merge_arrays(
     [(rxr.open_rasterio(raster, masked=True).squeeze()) for raster in raster_dir]
 )
-rasters.rio.to_raster(os.path.join(out_path, "majority_ensemble_map.tif"))
-print("Majority-vote ensemble map completed.")
+rasters.rio.to_raster(os.path.join(out_path, "unanimous_ensemble_map.tif"))
+print("Unanimous-vote ensemble map completed.")
 
-print("Calculating summary statistics for the majority-vote ensemble")
+print("Calculating summary statistics for the unanimous-vote ensemble")
+
+# calculate pixel stats for each class in the unanimous ensembles by country
 stats = pd.DataFrame()
-raster_dir.append(os.path.join(out_path, "majority_ensemble_map.tif"))
+raster_dir.append(os.path.join(out_path, "unanimous_ensemble_map.tif"))
 for raster in raster_dir:
     country = os.path.basename(raster).split("_")[0]
     if country not in countries.keys():
@@ -139,23 +134,26 @@ stats = (
     .sort_values(by=["Country", "Cluster"])
     .reset_index(drop=True)
 )
-stats.to_csv(os.path.join(out_path, "majority_pixel_stats.csv"), index=False)
+stats.to_csv(
+    os.path.join(out_path, "unanimous_pixel_stats.csv"),
+    index=False,
+)
 ####################################################################################
 #### Calculate summary statistics for spatial agreement by country
 ####################################################################################
 # merge all the country agreement maps into a single raster
 raster_dir = glob(
-    os.path.join(INTERIM_DIR, "raster_stacks/partial-overlap", "*_agrmnt.tif")
+    os.path.join(INTERIM_DIR, "raster_stacks/full-overlap", "*_agrmnt.tif")
 )
 rasters = merge_arrays(
     [rxr.open_rasterio(raster, masked=True).squeeze() for raster in raster_dir]
 )
-rasters.rio.to_raster(os.path.join(out_path, "spatial_agreement_map_m.tif"))
+rasters.rio.to_raster(os.path.join(out_path, "spatial_agreement_map_u.tif"))
 print("Spatial agreement map completed.")
 
 print("Calculating summary statistics for spatial agreement")
 stats = pd.DataFrame()
-raster_dir.append(os.path.join(out_path, "spatial_agreement_map_m.tif"))
+raster_dir.append(os.path.join(out_path, "spatial_agreement_map_u.tif"))
 for raster in raster_dir:
     country = os.path.basename(raster).split("_")[0]
     if country not in countries.keys():
@@ -201,7 +199,7 @@ stats = (
         [
             "Country",
             "Cluster",
-            "No agreement",  # this category is not needed if considering pixels with all 4 models overlapping
+            "No agreement",
             # "Split agreement",  # this category is not needed if only 3 models are being compared
             "2 models agree",
             "3 models agree",

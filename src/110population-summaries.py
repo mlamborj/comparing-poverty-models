@@ -1,3 +1,8 @@
+"""
+This script summarizes population by model agreement and urbanization class. 
+It reads spatial agreement maps, merges population density rasters for countries, aligns them, 
+and calculates the total population and percentage population within each urbanization class.
+"""
 import os
 
 import pandas as pd

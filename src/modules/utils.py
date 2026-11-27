@@ -12,6 +12,9 @@ from rasterstats import zonal_stats
 from shapely.geometry import Polygon
 
 from config import COUNTRIES_FILE, GADM_FILE, RAW_DIR, SMOD_FILE
+from modules.international_wealth_index import build_iwi
+import io
+from zipfile import ZipFile
 
 countries = pd.read_csv(COUNTRIES_FILE)
 # valid_countries = countries[countries["is_validation"] == 1]
@@ -55,48 +58,6 @@ def urbanisation_class(da: xr.Dataset, country: str) -> xr.Dataset:
     # clip smod raster to country extent and export
     da["smod"] = smod.rio.reproject_match(da)
     return da
-
-
-# def sample_points(
-#     raster: xr.DataArray, points: gpd.GeoDataFrame, column: str, out_crs="EPSG:4326"
-# ) -> gpd.GeoDataFrame:
-#     """
-#     Function for extracting raster values at point locations.
-
-#     Args:
-#         raster (xr.DataArray): raster data
-#         points (gpd.GeoDataFrame): point data
-#         column (str): column name for extracted raster values
-#         out_crs (str, optional): output crs. Defaults to 'EPSG:4326'.
-
-#     Returns:
-#         gpd.GeoDataFrame: point data with extracted raster values
-#     """
-#     # prepare raster metadata
-#     meta = {
-#         "driver": "GTiff",
-#         "dtype": raster.dtype,
-#         "count": 1,
-#         "crs": raster.rio.crs,
-#         "transform": raster.rio.transform(),
-#         "width": raster.rio.width,
-#         "height": raster.rio.height,
-#     }
-#     # export raster to memory to avoid unnecessary writing to disk
-#     with MemoryFile() as src:
-#         with src.open(**meta) as dataset:
-#             dataset.write(raster.values, 1)
-#         with src.open() as dataset:
-#             # transfom point crs to match raster
-#             points = points.to_crs(dataset.crs) if points.crs != dataset.crs else points
-#             coord_list = list(zip(points["geometry"].x, points["geometry"].y))
-#             points.loc[:, column] = [
-#                 x[0] for x in dataset.sample(coord_list, indexes=1, masked=True)
-#             ]
-#             points.loc[:, column] = points[column].map(
-#                 lambda x: x if isinstance(x, float) else x.astype(np.float64)
-#             )
-#     return points.to_crs(out_crs) if points.crs != out_crs else points
 
 
 def sample_points(
@@ -176,7 +137,7 @@ def rasterize_polygons(
     """
 
     xmin, ymin, xmax, ymax = polygons.total_bounds
-    pixel_size = resolution  # todo make provision for geographic and projected crs
+    pixel_size = resolution
 
     # Create the coordinate grids
     x = np.arange(xmin, xmax + pixel_size, pixel_size)
@@ -386,6 +347,113 @@ def raster_to_hexgrid(
     )
 
     return hexgrid
+
+
+def extract_date(file_path) -> int:
+    """
+    Extract the survey year from the file path.
+    """
+    filename = file_path.name
+    return int(filename[3:7])  # survey year
+
+
+def _read_dta_from_stream(file_stream, process_iwi=False) -> pd.DataFrame:
+    """
+    Read a Stata file from a stream and return a DataFrame, and optionally 
+    compute the International Wealth Index (IWI).
+    """
+    hr_df = pd.read_stata(file_stream, convert_categoricals=False)
+    
+    if process_iwi:
+        # Compute IWI
+        iwi_df = build_iwi(
+            hr_df,
+            missing="propagate",  # households with >3 missing items get NaN iwi
+            # phone_columns=["hv221"],
+        )
+
+        # Merge back to hr_df
+        hr_df = hr_df.merge(
+            iwi_df[["hv001", "hv002", "iwi"]],
+            on=["hv001", "hv002"],
+            validate="1:1",
+        )[["hv001", "iwi"]]
+    else:
+        hr_df = hr_df[["hv001", "hv271"]].rename(columns={"hv271": "rwi"})
+        # Determine wealth index scale factor based on the range of wealth_index values
+        exp = np.floor(np.log10(hr_df["rwi"].std()))
+        sf = 10**exp
+        hr_df["rwi"] = hr_df["rwi"] / sf
+
+    return hr_df.rename(columns={"hv001": "cluster_id"})
+
+
+def compute_dhs_index(zipfile_name: str, index: str='rwi') -> pd.DataFrame:
+    """
+    Compute wealth index from household DHS data files.
+
+    Args:
+        zipfile_name (str): Path to the zip file containing the data.
+        index (str, optional): The index variable to use. Use `rwi` for relative wealth index or
+        `iwi` for international wealth index. Defaults to `rwi`.
+
+    Raises:
+        FileNotFoundError: If no .dta files or .shp files are found in the zip.
+        ValueError: If the specified index is not found in the data.
+
+    Returns:
+        pd.DataFrame: A DataFrame containing the selected wealth index.
+    """
+    hr_dfs = []
+    gdf = None
+    
+    index = index.lower()
+    if index not in ['rwi', 'iwi']:
+        raise ValueError("Invalid index specified. Use 'rwi' or 'iwi'.")
+
+    with ZipFile(zipfile_name) as zf:
+        for file in zf.namelist():
+            # Case 1: .dta file directly inside the outer zip
+            if file.lower().endswith(".dta"):
+                with zf.open(file) as f:
+                    hr_dfs.append(_read_dta_from_stream(f, process_iwi=(index == 'iwi')))
+
+            # Case 2: Nested zip file containing .dta file(s)
+            elif file.lower().endswith(".zip"):
+                with zf.open(file) as nested_f:
+                    nested_bytes = io.BytesIO(nested_f.read())
+                    with ZipFile(nested_bytes) as nested_zf:
+                        for nested_file in nested_zf.namelist():
+                            if nested_file.lower().endswith(".dta"):
+                                with nested_zf.open(nested_file) as dta_f:
+                                    hr_dfs.append(_read_dta_from_stream(dta_f, process_iwi=(index == 'iwi')))
+
+            # Case 3: Shapefile inside the outer zip
+            elif file.lower().endswith(".shp"):
+                ge_path = f"zip://{zipfile_name}!{file}"
+                gdf = gpd.read_file(ge_path)[
+                    ["DHSCC", "DHSCLUST", "DHSYEAR", "URBAN_RURA", "LATNUM", "LONGNUM"]
+                ].rename(
+                    columns={"DHSCLUST": "cluster_id", "URBAN_RURA": "urban_rural"}
+                )
+
+    if not hr_dfs:
+        raise FileNotFoundError(f"No .dta files found in {zipfile_name}")
+    if gdf is None:
+        raise FileNotFoundError(f"No .shp file found in {zipfile_name}")
+
+    # Combine all found .dta DataFrames into a single DataFrame
+    hr_df = pd.concat(hr_dfs, ignore_index=True)
+
+    # Average index by cluster
+    hr_df = hr_df.groupby(by="cluster_id", as_index=False)[index].mean()
+
+    # Join cluster coordinates
+    gdf["urban_rural"] = (
+        gdf.loc[:, "urban_rural"].map({"R": 1, "U": 2}).astype(np.uint8)
+    )
+    dhs = pd.merge(hr_df, gdf, on="cluster_id", validate="1:1")
+    return dhs
 
 
 # if __name__ == "__main__":

@@ -10,15 +10,29 @@ This repository contains the code required to reproduce the figures, tables, and
 
 All the data used in these analyses are available from online repositories and can be downloaded for individual countries. 
 - <a href=https://dhsprogram.com/data/>Demographic and Health Surveys (DHS) </a>can be obtained upon registration.
-- <a href=https://data.humdata.org/dataset/relative-wealth-index>Relative wealth index (RWI)</a> data by Chi et al.(2022).
+- <a href=https://data.humdata.org/dataset/relative-wealth-index>Relative wealth index (RWI)</a> data by Chi et al. (2022).
 - <a href=https://doi.org/10.7910/DVN/5OGWYM>International wealth index (IWI) </a>poverty maps by Lee and Braithwaite (2022).
-- <a href=https://github.com/sustainlab-group/africa_poverty>Harmonized wealth index </a>by Yeh et al.’s(2020).
+- <a href=https://github.com/sustainlab-group/africa_poverty>Harmonized wealth index </a>by Yeh et al. (2020).
+- <a href=https://hub.worldpop.org/>WorldPop </a>raster files for 2020.
 
 ## Instructions
 Install the required packages from `requirements.txt` into a virtual environment.
-Download the source data from the links provided and extract into ./data/raw.
-Run the scripts in ./src/ in order from 1 - 12 to generate the data for figures.
-Run ./notebooks/Figures.ipynb to reproduce the figures in the article.
+
+### Downloads
+1. Download wealth predictions by the three models from the links provided and extract into `./data/raw/<MODEL_NAME>`.
+For Yeh's model get the two files `cluster_pred_dhs_indices_gadm2.csv` and `./data/raw/Yeh/dhs_wealth_index.csv`.
+2. Download zipped DHS files for each country and model as listed in `./data/external/country_list.csv`. For each country
+you need both the household recode `.dta` and shapefile `.shp`. These two zip files should automatically be zipped together
+at download. Save all files into `./data/external/DHS/<COUNTRY_NAME>`, e.g. for Angola 2015 DHS: `./data/external/DHS/Angola/AO_2015-16_DHS_10072024_1356_207343.zip`. *DO NOT EXTRACT THE ZIP FILES*.
+3. Download 1km unconstrained population density and population count rasters (.tif) for 2020 for each country. Save all `.tif` files to `./data/external/population`.
+4. Extract `SMOD.zip` to `./data/raw/SMOD`.
+
+### Execution
+Run the scripts in `./src/` in order from 100 - 110 to generate the data for figures.
+
+Run `./notebooks/Figures.ipynb` to reproduce the figures in the article.
+
+Run the scripts `./src/300*.py` for the analysis using vector polygons.
 
 
 ## Project Organization
@@ -26,6 +40,15 @@ Run ./notebooks/Figures.ipynb to reproduce the figures in the article.
 ```
 ├── data
 │   ├── external       <- Data from third party sources.
+|       └── DHS        <- DHS source files
+|           └── Angola
+|           └── Benin
+|           .
+|           .
+|           
+|       └── IWI
+|       └── population
+|   
 │   ├── interim        <- Intermediate data.
 │   ├── processed      <- The final datasets for reporting and generating figures.
 │   └── raw            <- Folders DHS, Chi, Lee and Yeh containing the source data.
@@ -39,7 +62,7 @@ Run ./notebooks/Figures.ipynb to reproduce the figures in the article.
 │
 └── src                         <- Source code for this project.
     │
-    ├── config.py               <- Store variables and configuration
+    ├── config.py               <- Variables and configuration
 ```
 
 --------

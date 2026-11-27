@@ -17,8 +17,6 @@ inputs = DATA_DIR / "raw"
 
 countries = utils.countries
 countries = dict(zip(countries["name"], countries["alpha-3"]))
-# valid_countries = utils.valid_countries
-# smod = utils.smod
 
 
 def mccallum_model(country_name: str, version: str = "terciles") -> xr.DataArray:
@@ -125,41 +123,43 @@ def yeh_model(country_name: str) -> xr.DataArray:
     return utils.rasterize_points(yeh, "Yeh", cell_size=0.06048)  # ~6.72km resolution
 
 
-def dhs_model_contemporary(model_name: str, country_name: str = None) -> xr.DataArray:
+def dhs_indices(index_df: pd.DataFrame, country_name: str = None) -> xr.DataArray:
     """
-    Function for loading DHS data which was latest at the time each model was published.
-    The DHS data used will differ based on the model and the country being compared.
+    Function for rasterizing DHS wealth indices. If country_name is specified, the function will load the DHS data for that country.
+    Otherwise, the function will load the DHS data for all countries.
 
     Args:
+        index_df (pd.DataFrame): DataFrame containing DHS wealth indices.
         country_name (str, optional): Name of the country. If None, loads data for all countries. Defaults to None.
-        model_name (str): Name of the model. Determines the DHS survey year to compare with.
 
     Returns:
-        xr.DataArray: rasterized DHS clusters where pixel value is DHS relative wealth index.
+        xr.DataArray: rasterized DHS clusters where pixel value is the wealth index.
     """
-    # load data from DHS
-    dhs = pd.read_csv(os.path.join(inputs, "DHS", f"DHS_{model_name.lower()}.csv"))
     # filter for country if specified
     if country_name is not None:
-        dhs = dhs[dhs["country_name"] == country_name.lower()]
-    dhs = dhs.rename(columns={"wealth_index": "DHS"})
+        index_df = index_df[index_df["country_name"] == country_name.lower()]
+
+    # standardise wealth column name
+    value_col = [col for col in index_df.columns if col in ["iwi", "rwi", "hwi"]][0]
+    index_df = index_df.rename(columns={value_col: "index"})
+
     dhs = gpd.GeoDataFrame(
-        dhs[["country_name", "urban_rural", "DHS"]],
-        geometry=[Point(xy) for xy in zip(dhs["LONGNUM"], dhs["LATNUM"])],
+        index_df[["urban_rural", "index"]],
+        geometry=[Point(xy) for xy in zip(index_df["LONGNUM"], index_df["LATNUM"])],
         crs="EPSG:4326",
     )
     # buffer points to match DHS cluster size
     dhs["buffer"] = dhs["urban_rural"].map(lambda x: 0.018018 if x == 2 else 0.045045)
     dhs["geometry"] = dhs.geometry.buffer(dhs["buffer"])
-    # dhs=dhs.clip(boundary)
-    return utils.rasterize_polygons(dhs, "DHS", resolution=0.018)  # ~2km resolution
+    # index_df=index_df.clip(boundary)
+    return utils.rasterize_polygons(dhs, "index", resolution=0.018)  # ~2km resolution
 
 
 def dhs_model(model_name: str = None) -> xr.DataArray:
     """
-    Function for rasterizing DHS data for the respective countries. If model_name is specified,
-    the function will load the DHS data that was latest at the time the model was published.
-    If model_name is None, the function will load the latest DHS data for all countries as at 2026.
+    Function for rasterizing benchmark DHS data for the respective countries. If model_name is specified,
+    the function will load the contemporary DHS data (i.e., latest at the time the model was published).
+    If model_name is None, the function will load the latest DHS data for all countries as at Nov 2026.
 
     Args:
         model_name (str, optional): Name of the model. Determines the DHS survey year to compare with.
@@ -454,20 +454,9 @@ def spatial_alignment(
                 "majority_ensemble",
                 f"{country}_ensemble.tif",
             )
-        elif model.endswith("ensemble"):
-            input_path = os.path.join(
-                INTERIM_DIR,
-                "raster_stacks",
-                "leave-one-out",
-                f"{country}_{model}.tif",
-            )
         else:
             input_path = os.path.join(
-                # INTERIM_DIR, "rasterized", f"{model}_{country}.tif"
-                INTERIM_DIR,
-                "rasterized",
-                "DHS",
-                "DHS_latest.tif",
+                INTERIM_DIR, "rasterized", model, f"{model}_{country}.tif",
             )
         # read the raster for the model and country
         rasters[model] = (
@@ -523,13 +512,12 @@ def spatial_alignment(
 
 
 def align_dhs(
-    dhs: xr.DataArray, smod: xr.DataArray, model_name: str, country: str
+    dhs: xr.DataArray, model_name: str, country: str
 ) -> xr.DataArray:
-    """Aligns the DHS and SMOD rasters to the specified model raster.
+    """Aligns the DHS raster to the specified model raster.
 
     Args:
         dhs (xr.DataArray): The DHS raster to align.
-        smod (xr.DataArray): The SMOD raster to align.
         model_name (str): The name of the model raster to align to.
         country (str): The name of the country being processed.
 
@@ -544,9 +532,16 @@ def align_dhs(
             "majority_ensemble",
             f"{country}_ensemble.tif",
         )
+    elif model_name.endswith("ensemble"):
+        raster_path = os.path.join(
+            INTERIM_DIR,
+            "raster_stacks",
+            "leave-one-out",
+            f"{country}_{model_name}.tif",
+        )
     else:
         raster_path = os.path.join(
-            INTERIM_DIR, "rasterized", f"{model_name}_{country}.tif"
+            INTERIM_DIR, "rasterized", model_name, f"{model_name}_{country}.tif"
         )
     da = rxr.open_rasterio(
         raster_path,
@@ -564,10 +559,6 @@ def align_dhs(
     da = xr.concat([da, dhs, smod], dim="model").assign_coords(
         model=[model_name, "DHS", "smod"]
     )
-    # # generate mask showing which pixels to include in the analysis (i.e., only where the DHS and model overlap)
-    # mask = coincident_pixels(da, unanimous_only=True)
-
-    # return da.where(mask.notnull())
     return da
 
 

@@ -1,6 +1,11 @@
+"""
+This script generates leave-one-out ensemble models for each country by calculating the majority vote of the remaining two models. 
+It then evaluates the performance of these ensembles against the latest DHS benchmarks and saves the results to a CSV file.
+"""
 import os
 
 import pandas as pd
+import rioxarray as rxr
 import xarray as xr
 
 from config import INTERIM_DIR, MODEL_NAMES, PROCESSED_DIR
@@ -9,25 +14,19 @@ from modules import model_agreement as ma
 # custom imports
 from modules import sampling, utils
 
-countries = sampling.countries
+countries = utils.countries["name"].to_list()
 
 ############################################################################################
-#### Determine pixels overlapping in at least 2 models and calculate quantiles for each model
+#### Determine pixels in the partial overlap of the 3 models and calculate quantiles
 ############################################################################################
 # define model combinations for leave-one-out ensembles
-# combinations = {
-#     "CLM": "Chi_Lee_McCallum",
-#     "CLY": "Chi_Lee_Yeh",
-#     "CMY": "Chi_McCallum_Yeh",
-#     "LMY": "Lee_McCallum_Yeh",
-# }
 combinations = {
     "CL": "Chi_Lee",
     "CY": "Chi_Yeh",
     "LY": "Lee_Yeh",
 }
 
-for country in countries.keys():
+for country in countries:
     print(f"Processing {country}")
     print("*" * 50)
     # align rasters to each other and resample to the same resolution
@@ -39,10 +38,12 @@ for country in countries.keys():
     for model_name in MODEL_NAMES:
         print(f"Generating wealth quantiles for {model_name}")
 
-        da = rasters.sel(model=model_name).squeeze().drop("model")
+        da = rasters.sel(model=model_name).squeeze().drop_vars("model")
         # calculate quantiles, ignoring McCallum's model
         quantiles[model_name] = (
-            da if model_name == "McCallum" else sampling.generate_quantiles(da, q=5)
+            da 
+            if model_name == "McCallum" 
+            else sampling.generate_quantiles(da, q=5)
         )
     # stack rasters along the 'model' dimension
     quantiles = (
@@ -74,45 +75,45 @@ print("All countries completed.")
 ############################################################################################
 out_path = os.path.join(PROCESSED_DIR, "pixel-wise/quintiles/unpooled")
 class_stats = pd.DataFrame()
+ 
+# load latest DHS raster
+dhs = rxr.open_rasterio(
+    os.path.join(INTERIM_DIR, "rasterized", "DHS", "DHS_latest.tif"), masked=True
+).squeeze()
 
-for country in countries.keys():
-    print(f"Processing {country}:")
+for k, v in combinations.items():
     print("*" * 50)
-
-    for k, v in combinations.items():
-        print(f"Processing stats for {v} ensemble")
-        # align rasters to each other and resample to the same resolution
-        rasters = sampling.spatial_alignment(
-            country, model_list=["DHS", f"{k}_ensemble"]
-        )
+    print(f"Processing stats for {v} ensemble")
+    print("*" * 50)   
+    
+    for country in countries:
+        print(f"{country}:")
+    
+        rasters = []
+        aligned = sampling.align_dhs(dhs, model_name=f"{k}_ensemble", country=country)
         # generate mask showing which pixels to include in the analysis (i.e., only where the 2 models overlap)
-        mask = sampling.coincident_pixels(rasters, unanimous_only=True)
-        # calculate quantiles for DHS model
-        quantiles = dict()
+        mask = sampling.coincident_pixels(aligned, full_overlap=True)
 
-        for model_name in ["DHS", f"{k}_ensemble"]:
-            da = rasters.sel(model=model_name).squeeze().drop("model")
-            # calculate quantiles, ignoring Ensemble model
-            quantiles[model_name] = (
-                da
-                if model_name.endswith("ensemble")
-                else sampling.generate_quantiles(da, q=5)
-            )
-        # stack rasters along the 'model' dimension
-        quantiles = (
-            xr.concat(quantiles.values(), dim="model")
-            .assign_coords(model=["DHS", f"{k}"])
+        # calculate DHS quantiles, ignoring Ensemble model
+        for name in aligned.model.values:
+            ras = aligned.sel(model=name).drop_vars("model")
+            if name in ["smod", f"{k}_ensemble"]:
+                rasters.append(ras)
+            else:
+                rasters.append(sampling.generate_quantiles(ras, q=5))
+        da = (
+            xr.concat(rasters, dim="model")
+            .assign_coords(model=[name for name in aligned.model.values])
             .where(mask.notnull())  # mask each model's data with the country mask
         )
 
-        quantiles = quantiles.sel(model=["DHS", f"{k}"]).to_dataset(dim="model")
-        # get urbanisation class and prepare df
+        # quantiles dataframe for DHS and model
         df = (
-            utils.urbanisation_class(quantiles, country=country)
+            da.to_dataset(dim="model")
             .to_dataframe()
             .dropna()
             .reset_index(drop=True)
-        )[["DHS", f"{k}", "smod"]]
+        )[["DHS", f"{k}_ensemble", "smod"]]
 
         # calculate model performance metrics
         perf_df = ma.model_performance(df).reset_index(drop=True)
@@ -121,8 +122,6 @@ for country in countries.keys():
             f"{k}",
         )
         class_stats = pd.concat([class_stats, perf_df])
-
-        print("*" * 30)
 
 stats = pd.melt(class_stats, id_vars=["Country", "Model", "Cluster"], var_name="metric")
 stats = (
@@ -134,7 +133,7 @@ stats = (
 )
 
 # combine full ensemble metrics
-base_models = pd.read_csv(os.path.join(PROCESSED_DIR, out_path, "DHS_metrics.csv"))[
+base_models = pd.read_csv(os.path.join(PROCESSED_DIR, out_path, "DHS_metrics_latest.csv"))[
     ["Country", "Cluster", "metric", "Ensemble"]
 ]
 stats = pd.merge(

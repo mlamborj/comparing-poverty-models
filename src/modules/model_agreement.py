@@ -281,7 +281,7 @@ def frequency_table(
 
 def model_performance(df: pd.DataFrame) -> pd.DataFrame:
     """
-    Function to compute the model performance metrics. Calculates accuracy, precision, recall, and F1 score
+    Function to compute classification metrics. Calculates accuracy, precision, recall, and F1 score
     of the model predictions against the DHS data. The metrics are computed for three strata: 'all', 'rural',
     and 'urban'.
 
@@ -298,12 +298,12 @@ def model_performance(df: pd.DataFrame) -> pd.DataFrame:
     metrics_fxns = {
         "accuracy": accuracy_score,
         "precision": lambda y_true, y_pred: precision_score(
-            y_true, y_pred, average="weighted"
+            y_true, y_pred, average="weighted", zero_division=np.nan
         ),
         "recall": lambda y_true, y_pred: recall_score(
-            y_true, y_pred, average="weighted"
+            y_true, y_pred, average="weighted", zero_division=np.nan
         ),
-        "f1": lambda y_true, y_pred: f1_score(y_true, y_pred, average="weighted"),
+        "f1": lambda y_true, y_pred: f1_score(y_true, y_pred, average="weighted", zero_division=np.nan),
     }
     # compute metrics for all strata
     for k, v in strata.items():
@@ -326,4 +326,4 @@ if __name__ == "__main__":
     # agreement_by_country().to_csv(os.path.join(outputs, 'disaggregated_analysis', 'country_agreements.csv'), index=False)
 
     # print(model_agreement_f1(df1, 'McCallum_Chi'))
-    print("hello")
+    print("Testing complete")

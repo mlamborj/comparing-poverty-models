@@ -1,3 +1,6 @@
+"""
+This script generates vector layers for each country with aggregated (admin 2) wealth indices for each model.
+"""
 import os
 
 import rioxarray as rxr
