@@ -1,33 +1,137 @@
-archspec @ file:///croot/archspec_1709217642129/work
-boltons @ file:///work/perseverance-python-buildout/croot/boltons_1698851177130/work
-Brotli @ file:///croot/brotli-split_1714483155106/work
-certifi @ file:///croot/certifi_1707229174982/work/certifi
-cffi @ file:///croot/cffi_1714483155441/work
-charset-normalizer @ file:///tmp/build/80754af9/charset-normalizer_1630003229654/work
-conda @ file:///croot/conda_1715635703388/work
-conda-libmamba-solver @ file:///croot/conda-libmamba-solver_1706733287605/work/src
-conda-package-handling @ file:///croot/conda-package-handling_1714483155348/work
-conda_package_streaming @ file:///work/perseverance-python-buildout/croot/conda-package-streaming_1698847176583/work
-distro @ file:///croot/distro_1714488253808/work
-frozendict @ file:///croot/frozendict_1713194832637/work
-idna @ file:///croot/idna_1714398848350/work
-jsonpatch @ file:///croot/jsonpatch_1714483231291/work
-jsonpointer==2.1
-libmambapy @ file:///croot/mamba-split_1714483352891/work/libmambapy
-menuinst @ file:///croot/menuinst_1714510563922/work
-narwhals==2.18.1
-packaging @ file:///croot/packaging_1710807400464/work
-platformdirs @ file:///work/perseverance-python-buildout/croot/platformdirs_1701732573265/work
-pluggy @ file:///work/perseverance-python-buildout/croot/pluggy_1698805497733/work
-pycosat @ file:///croot/pycosat_1714510623388/work
-pycparser @ file:///tmp/build/80754af9/pycparser_1636541352034/work
-pyreadstat==1.3.3
-PySocks @ file:///work/perseverance-python-buildout/croot/pysocks_1698845478203/work
-requests @ file:///croot/requests_1707355572290/work
-ruamel.yaml @ file:///work/perseverance-python-buildout/croot/ruamel.yaml_1698863605521/work
-setuptools==69.5.1
-tqdm @ file:///croot/tqdm_1714567712644/work
-truststore @ file:///work/perseverance-python-buildout/croot/truststore_1701735771625/work
-urllib3 @ file:///croot/urllib3_1715635851070/work
-wheel==0.43.0
-zstandard @ file:///croot/zstandard_1714677652653/work
+affine==3.0.1
+annotated-types==0.8.0
+anywidget==0.11.0
+asttokens==3.0.2
+attrs==26.1.0
+bokeh==3.10.2
+bqplot==0.13.1
+bqscales==0.3.7
+branca==0.8.2
+Cartopy==0.23.0
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+click-plugins==1.1.1.2
+cligj==0.7.2
+cloudpickle==3.1.3
+comm==0.2.3
+contourpy==1.4.0
+cryptography==50.0.2
+cycler==0.12.1
+dask==2026.11.0
+debugpy==1.8.22
+decorator==5.3.2
+distributed==2026.11.0
+earthengine-api==1.7.53
+eerepr==0.1.4
+executing==2.3.0
+fiona==1.9.6
+folium==1.0.0
+fonttools==4.69.1
+fsspec==2026.9.0
+future==1.0.0
+geemap==0.39.0
+geocoder==1.38.1
+geopandas==0.14.3
+git-filter-repo==2.47.0
+google-api-core==2.44.0
+google-api-python-client==2.202.0
+google-auth==2.63.1
+google-auth-httplib2==0.4.4
+google-cloud-core==2.8.0
+google-cloud-storage==3.17.2
+google-crc32c==1.9.0
+google-resumable-media==2.11.0
+googleapis-common-protos==1.76.0
+great_circle_calculator==2.1.0
+httplib2==0.32.1
+idna==3.20
+ipyevents==2.0.4
+ipyfilechooser==0.6.0
+ipykernel==7.4.0
+ipyleaflet==0.20.0
+ipython==9.19.1
+ipython_pygments_lexers==1.1.1
+ipywidgets==8.1.9
+jedi==0.20.1
+Jinja2==3.1.6
+joblib==1.6.0
+jupyter-leaflet==0.20.0
+jupyter_client==8.10.0
+jupyter_core==5.9.1
+jupyterlab_widgets==3.0.17
+kiwisolver==1.5.1
+locket==1.0.0
+lz4==4.4.5
+MarkupSafe==3.0.4
+matplotlib==3.11.2
+matplotlib-inline==0.2.2
+matplotlib-map-utils==3.1.1
+msgpack==1.2.4
+narwhals==2.29.0
+nest-asyncio2==1.7.4
+numpy==2.5.5
+opentelemetry-api==1.45.2
+packaging==26.4
+pandas==3.1.1
+parso==0.8.7
+partd==1.4.2
+pexpect==4.9.0
+pillow==13.0.0
+platformdirs==4.14.8
+plotly==7.2.0
+prompt_toolkit==3.0.53
+proto-plus==1.29.0
+protobuf==7.36.2
+psutil==7.2.2
+psygnal==0.17.0
+ptyprocess==0.7.0
+pure_eval==0.2.4
+pyarrow==26.0.1
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
+pydantic==2.14.4
+pydantic_core==2.50.5
+Pygments==2.21.0
+pyogrio==0.13.0
+pyparsing==3.3.3
+pyperclip==1.11.0
+pyproj==3.8.0
+pyshp==3.1.9
+python-box==8.0.1
+python-dateutil==4.0.0
+PyYAML==6.0.4
+pyzmq==27.3.0
+rasterio==1.5.2
+rasterstats==0.21.0
+ratelim==0.1.6
+requests==2.34.2
+rioxarray==0.23.0
+scikit-learn==1.9.1
+scipy==1.18.1
+scooby==0.12.1
+seaborn==0.13.2
+shapely==2.2.0
+simplejson==4.3.0
+six==1.17.0
+sortedcontainers==2.4.0
+stack-data==0.6.3
+tblib==3.2.2
+threadpoolctl==3.8.0
+toolz==1.2.0
+tornado==6.6.1
+traitlets==5.16.1
+traittypes==0.2.3
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+tzdata==2026.6
+uritemplate==4.2.0
+urllib3==2.8.0
+wcwidth==0.9.5
+widgetsnbextension==4.0.16
+xarray==2026.9.0
+xee==0.1.2
+xyzservices==2026.9.1
+zict==3.0.0

@@ -11,15 +11,12 @@ from rasterio import features, transform
 from rasterstats import zonal_stats
 from shapely.geometry import Polygon
 
-from config import COUNTRIES_FILE, GADM_FILE, RAW_DIR, SMOD_FILE
+from config import COUNTRIES_FILE, EXTERNAL_DIR, RAW_DIR, SMOD_FILE
 from modules.international_wealth_index import build_iwi
 import io
 from zipfile import ZipFile
 
 countries = pd.read_csv(COUNTRIES_FILE)
-# valid_countries = countries[countries["is_validation"] == 1]
-# valid_countries = dict(zip(valid_countries["name"], valid_countries["alpha-2"]))
-# countries = dict(zip(countries["name"], countries["alpha-3"]))
 
 
 def read_boundary(country_name: str = None, admin_level: int = 0) -> gpd.GeoDataFrame:
@@ -36,14 +33,12 @@ def read_boundary(country_name: str = None, admin_level: int = 0) -> gpd.GeoData
         gpd.GeoDataFrame: boundary data for the country
     """
     if admin_level == 0:
-        gdf = gpd.read_file(
-            GADM_FILE,
-            layer="country_boundaries",
+        gdf = gpd.read_parquet(
+            EXTERNAL_DIR / "africa_gadm36_adm0.parquet"
         )
     else:
-        gdf = gpd.read_file(
-            GADM_FILE,
-            layer="district_boundaries",
+        gdf = gpd.read_parquet(
+            EXTERNAL_DIR / "africa_gadm36_adm2.parquet"
         )
     return gdf[gdf["country_name"] == country_name] if country_name else gdf
 
@@ -456,9 +451,11 @@ def compute_dhs_index(zipfile_name: str, index: str='rwi') -> pd.DataFrame:
     return dhs
 
 
-# if __name__ == "__main__":
+if __name__ == "__main__":
+    
 #     # Example usage of the functions
-#     gdf = read_boundary("Angola", admin_level=0)
+    gdf = read_boundary("Angola", admin_level=0)
+    gdf.plot()
 #     from model_sampling import lee_model, mccallum_model, yeh_model, chi_model
 #     rasterize_points(lee_model('Angola'), 'Lee').rio.to_raster(os.path.join(outputs, 'angola_lee.tif'))
 #     fix_dims(mccallum_model('Angola')).rio.to_raster(os.path.join(outputs, 'angola_mccallum.tif'))
