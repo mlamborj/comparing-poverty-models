@@ -8,7 +8,7 @@ import pandas as pd
 import rioxarray as rxr
 import xarray as xr
 
-from config import INTERIM_DIR, MODEL_NAMES, PROCESSED_DIR, SMOD_FILE
+from config import INTERIM_DIR, MODEL_NAMES, PROCESSED_DIR
 from modules import model_agreement as ma
 from modules import sampling, utils
 

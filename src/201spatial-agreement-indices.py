@@ -1,15 +1,16 @@
 """
-This script calculates the spatial agreement of wealth indices across multiple models for each country. 
-It generates majority-vote ensemble maps and spatial agreement maps, and computes summary statistics for 
+This script calculates the spatial agreement of wealth indices across multiple models for each country.
+It generates majority-vote ensemble maps and spatial agreement maps, and computes summary statistics for
 both the ensemble and agreement maps by country and urban/rural classification
 """
+
 import os
 from glob import glob
 
 import pandas as pd
 import rioxarray as rxr
-from rasterio.enums import Resampling
 import xarray as xr
+from rasterio.enums import Resampling
 from rioxarray.merge import merge_arrays
 
 from config import INTERIM_DIR, PROCESSED_DIR, RAW_DIR
@@ -44,9 +45,13 @@ for _, country in countries.iterrows():
     # get country bounding box
     bounds = smod.rio.bounds()
     # align the SMOD raster to the indices raster
-    smod = smod.rio.reproject_match(index_rasters[0], resampling=Resampling.nearest).squeeze()
+    smod = smod.rio.reproject_match(
+        index_rasters[0], resampling=Resampling.nearest
+    ).squeeze()
     # add the rasters to the data array along the 'model' dimension
-    rasters = xr.concat([*index_rasters, smod], dim="model").assign_coords(model=[*INDICES, "smod"])
+    rasters = xr.concat([*index_rasters, smod], dim="model").assign_coords(
+        model=[*INDICES, "smod"]
+    )
     # clip the rasters to the country's bounding box
     rasters = rasters.rio.clip_box(*bounds)
     # generate mask showing which pixels to include in the analysis (i.e., models overlapping)
@@ -57,16 +62,16 @@ for _, country in countries.iterrows():
     for index_name in INDICES:
         print(f"Generating wealth quantiles for {index_name}")
 
-        da = (rasters.sel(model=index_name)
-              .where(mask.notnull()) # retain only this country's overlapping pixels
-              .drop_vars("model")
-              .squeeze())
+        da = (
+            rasters.sel(model=index_name)
+            .where(mask.notnull())  # retain only this country's overlapping pixels
+            .drop_vars("model")
+            .squeeze()
+        )
 
         # calculate quantiles, ignoring SMOD model
         quantiles[index_name] = (
-            da
-            if index_name == "smod"
-            else sampling.generate_quantiles(da, q=5)
+            da if index_name == "smod" else sampling.generate_quantiles(da, q=5)
         )
     # stack rasters along the 'model' dimension
     quantiles = (
@@ -81,9 +86,7 @@ for _, country in countries.iterrows():
     print("Calculating majority vote ensemble")
     # determine majority class label (i.e., pixel value with majority vote of models)
     ma.calculate_mode(quantiles, return_freq=False).rio.to_raster(
-        os.path.join(
-            INTERIM_DIR, "index_maps", f"{country['name']}_ensemble.tif"
-        )
+        os.path.join(INTERIM_DIR, "index_maps", f"{country['name']}_ensemble.tif")
     )
     ############################################################################################
     #### Determine spatial agreement of quantiles in overlapping pixels and generate maps
@@ -91,9 +94,7 @@ for _, country in countries.iterrows():
     print("Calculating spatial agreement\n")
     # determine spatial agreement (i.e., no. of models in agreement per pixel)
     ma.calculate_mode(quantiles, return_freq=True).rio.to_raster(
-        os.path.join(
-            INTERIM_DIR, "index_maps", f"{country['name']}_agrmnt.tif"
-        )
+        os.path.join(INTERIM_DIR, "index_maps", f"{country['name']}_agrmnt.tif")
     )
 print("All countries completed.")
 
@@ -103,9 +104,7 @@ print("All countries completed.")
 strata = {1: "rural", 2: "urban", None: "all"}
 # merge all the country ensemble maps into a single raster
 out_path = os.path.join(PROCESSED_DIR, "pixel-wise/quintiles/unpooled/indices")
-raster_dir = glob(
-    os.path.join(INTERIM_DIR, "index_maps", "*_ensemble.tif")
-)
+raster_dir = glob(os.path.join(INTERIM_DIR, "index_maps", "*_ensemble.tif"))
 rasters = merge_arrays(
     [(rxr.open_rasterio(raster, masked=True).squeeze()) for raster in raster_dir]
 )
@@ -117,7 +116,7 @@ stats = pd.DataFrame()
 raster_dir.append(os.path.join(out_path, "index_ensemble_map.tif"))
 for raster in raster_dir:
     country = os.path.basename(raster).split("_")[0]
-    if country not in countries['name'].values:
+    if country not in countries["name"].values:
         print("Summarising overall statistics")
     else:
         print(f"Summarising statistics for {country}")
@@ -146,7 +145,7 @@ for raster in raster_dir:
             },
         )
         freq_table.loc[:, "Country"] = (
-            country if country in countries['name'].values else "Overall"
+            country if country in countries["name"].values else "Overall"
         )
         freq_table = (
             freq_table.pivot(index="Country", columns="value", values="proportion")
@@ -166,9 +165,7 @@ stats.to_csv(os.path.join(out_path, "ensemble_pixel_stats.csv"), index=False)
 #### Calculate summary statistics for spatial agreement by country
 ####################################################################################
 # merge all the country agreement maps into a single raster
-raster_dir = glob(
-    os.path.join(INTERIM_DIR, "index_maps", "*_agrmnt.tif")
-)
+raster_dir = glob(os.path.join(INTERIM_DIR, "index_maps", "*_agrmnt.tif"))
 rasters = merge_arrays(
     [rxr.open_rasterio(raster, masked=True).squeeze() for raster in raster_dir]
 )
@@ -180,7 +177,7 @@ stats = pd.DataFrame()
 raster_dir.append(os.path.join(out_path, "index_agreement_map_m.tif"))
 for raster in raster_dir:
     country = os.path.basename(raster).split("_")[0]
-    if country not in countries['name'].values:
+    if country not in countries["name"].values:
         print("Summarising overall statistics")
     else:
         print(f"Summarising statistics for {country}")
@@ -209,7 +206,7 @@ for raster in raster_dir:
             },
         )
         freq_table.loc[:, "Country"] = (
-            country if country in countries['name'].values else "Overall"
+            country if country in countries["name"].values else "Overall"
         )
         freq_table = (
             freq_table.pivot(index="Country", columns="value", values="proportion")

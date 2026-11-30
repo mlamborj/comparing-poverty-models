@@ -1,6 +1,7 @@
 """
 This script generates pairwise agreement maps for each country, as well as summary statistics for each map.
 """
+
 import os
 from glob import glob
 
@@ -14,17 +15,22 @@ from modules import model_agreement as ma
 # custom imports
 from modules import sampling, utils
 
-countries = sampling.countries
+countries = utils.countries
+
+# create output directories if they don't exist
+os.makedirs(
+    os.path.join(INTERIM_DIR, "raster_stacks/pairwise_agreement"), exist_ok=True
+)
 
 ############################################################################################
 #### Determine pixels overlapping in the model pair and calculate quantiles for each model
 ############################################################################################
-# todo parallelise this section
-for country in countries.keys():
-    print(f"Processing {country}")
+
+for _, country in countries.iterrows():
+    print(f"Processing {country['name']}")
     print("*" * 50)
     # align rasters to each other and resample to the same resolution (1.6 km)
-    rasters = sampling.spatial_alignment(country)
+    rasters = sampling.spatial_alignment(country["name"])
 
     for pair in MODEL_PAIRS:
         print(f"Processing {pair} pair")
@@ -38,7 +44,7 @@ for country in countries.keys():
         for model_name in [x, y]:
             print(f"Generating wealth quantiles for {model_name}")
             # mask each model's data with the country mask
-            da = raster_pair.sel(model=model_name).squeeze().drop("model")
+            da = raster_pair.sel(model=model_name).squeeze().drop_vars("model")
             # calculate quantiles, ignoring McCallum's model
             quantiles[model_name] = (
                 da if model_name == "McCallum" else sampling.generate_quantiles(da, q=5)
@@ -56,7 +62,7 @@ for country in countries.keys():
             os.path.join(
                 INTERIM_DIR,
                 "raster_stacks/pairwise_agreement",
-                f"{pair}_{country}_models.tif",
+                f"{pair}_{country['name']}_models.tif",
             )
         )
 print("All countries completed.")

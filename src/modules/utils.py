@@ -1,5 +1,7 @@
+import io
 import os
 from collections import Counter
+from zipfile import ZipFile
 
 import geopandas as gpd
 import numpy as np
@@ -13,8 +15,6 @@ from shapely.geometry import Polygon
 
 from config import COUNTRIES_FILE, EXTERNAL_DIR, RAW_DIR, SMOD_FILE
 from modules.international_wealth_index import build_iwi
-import io
-from zipfile import ZipFile
 
 countries = pd.read_csv(COUNTRIES_FILE)
 
@@ -33,13 +33,9 @@ def read_boundary(country_name: str = None, admin_level: int = 0) -> gpd.GeoData
         gpd.GeoDataFrame: boundary data for the country
     """
     if admin_level == 0:
-        gdf = gpd.read_parquet(
-            EXTERNAL_DIR / "africa_gadm36_adm0.parquet"
-        )
+        gdf = gpd.read_parquet(EXTERNAL_DIR / "africa_gadm36_adm0.parquet")
     else:
-        gdf = gpd.read_parquet(
-            EXTERNAL_DIR / "africa_gadm36_adm2.parquet"
-        )
+        gdf = gpd.read_parquet(EXTERNAL_DIR / "africa_gadm36_adm2.parquet")
     return gdf[gdf["country_name"] == country_name] if country_name else gdf
 
 
@@ -354,11 +350,11 @@ def extract_date(file_path) -> int:
 
 def _read_dta_from_stream(file_stream, process_iwi=False) -> pd.DataFrame:
     """
-    Read a Stata file from a stream and return a DataFrame, and optionally 
+    Read a Stata file from a stream and return a DataFrame, and optionally
     compute the International Wealth Index (IWI).
     """
     hr_df = pd.read_stata(file_stream, convert_categoricals=False)
-    
+
     if process_iwi:
         # Compute IWI
         iwi_df = build_iwi(
@@ -383,7 +379,7 @@ def _read_dta_from_stream(file_stream, process_iwi=False) -> pd.DataFrame:
     return hr_df.rename(columns={"hv001": "cluster_id"})
 
 
-def compute_dhs_index(zipfile_name: str, index: str='rwi') -> pd.DataFrame:
+def compute_dhs_index(zipfile_name: str, index: str = "rwi") -> pd.DataFrame:
     """
     Compute wealth index from household DHS data files.
 
@@ -401,9 +397,9 @@ def compute_dhs_index(zipfile_name: str, index: str='rwi') -> pd.DataFrame:
     """
     hr_dfs = []
     gdf = None
-    
+
     index = index.lower()
-    if index not in ['rwi', 'iwi']:
+    if index not in ["rwi", "iwi"]:
         raise ValueError("Invalid index specified. Use 'rwi' or 'iwi'.")
 
     with ZipFile(zipfile_name) as zf:
@@ -411,7 +407,9 @@ def compute_dhs_index(zipfile_name: str, index: str='rwi') -> pd.DataFrame:
             # Case 1: .dta file directly inside the outer zip
             if file.lower().endswith(".dta"):
                 with zf.open(file) as f:
-                    hr_dfs.append(_read_dta_from_stream(f, process_iwi=(index == 'iwi')))
+                    hr_dfs.append(
+                        _read_dta_from_stream(f, process_iwi=(index == "iwi"))
+                    )
 
             # Case 2: Nested zip file containing .dta file(s)
             elif file.lower().endswith(".zip"):
@@ -421,7 +419,11 @@ def compute_dhs_index(zipfile_name: str, index: str='rwi') -> pd.DataFrame:
                         for nested_file in nested_zf.namelist():
                             if nested_file.lower().endswith(".dta"):
                                 with nested_zf.open(nested_file) as dta_f:
-                                    hr_dfs.append(_read_dta_from_stream(dta_f, process_iwi=(index == 'iwi')))
+                                    hr_dfs.append(
+                                        _read_dta_from_stream(
+                                            dta_f, process_iwi=(index == "iwi")
+                                        )
+                                    )
 
             # Case 3: Shapefile inside the outer zip
             elif file.lower().endswith(".shp"):
@@ -452,8 +454,7 @@ def compute_dhs_index(zipfile_name: str, index: str='rwi') -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    
-#     # Example usage of the functions
+    #     # Example usage of the functions
     gdf = read_boundary("Angola", admin_level=0)
     gdf.plot()
 #     from model_sampling import lee_model, mccallum_model, yeh_model, chi_model

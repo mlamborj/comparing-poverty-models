@@ -1,13 +1,13 @@
 """
 This script compiles the original wealth indices from the DHS data for each country and saves them as CSV files.
-The script computes the relative wealth index (RWI), international wealth index (IWI), and harmonized wealth index (HWI) 
+The script computes the relative wealth index (RWI), international wealth index (IWI), and harmonized wealth index (HWI)
 for each country based on eligible DHS data as defined in the config file.
 The compiled indices are saved in the `RAW_DIR/DHS/common` directory as CSV files.
 """
+
 import os
 from pathlib import Path
 
-import geopandas as gpd
 import numpy as np
 import pandas as pd
 
@@ -21,6 +21,9 @@ countries = utils.countries
 dhs_data = Path(EXTERNAL_DIR) / "DHS"
 out_dir = Path(RAW_DIR) / "DHS"
 
+# create output directories if they don't exist
+out_dir.mkdir(parents=True, exist_ok=True)
+(out_dir / "common").mkdir(parents=True, exist_ok=True)
 
 #########################################################################################
 #### Compile relative wealth index in each country and save as CSV
@@ -90,8 +93,9 @@ pd.concat(iwi_surveys).to_csv(out_dir / "common" / "DHS_IWI.csv", index=False)
 #### Compile harmonised asset wealth index by Yeh in each country and save as CSV
 #########################################################################################
 # Yeh's training data
-dhs_clusters = (pd.read_csv(os.path.join(RAW_DIR, 'Yeh', 'dhs_clusters.csv'))
-                .drop(columns=['country', 'urban_rural']))
+dhs_clusters = pd.read_csv(os.path.join(RAW_DIR, "Yeh", "dhs_clusters.csv")).drop(
+    columns=["country", "urban_rural"]
+)
 # Yeh's pooled wealth index data
 dhs_pooled = (
     pd.read_csv(os.path.join(RAW_DIR, "Yeh", "dhs_wealth_index.csv"))
@@ -107,12 +111,14 @@ dhs_pooled = (
 dhs_merged = pd.merge(
     dhs_pooled,
     dhs_clusters,
-    left_on=["LATNUM", "LONGNUM", 'wealthpooled'],
-    right_on=['lat', 'lon', 'wealthpooled'],
-    validate='1:1',
+    left_on=["LATNUM", "LONGNUM", "wealthpooled"],
+    right_on=["lat", "lon", "wealthpooled"],
+    validate="1:1",
 )
 # extract the actual survey year from the svyid column
-dhs_merged['DHSYEAR'] = dhs_merged['DHSYEAR'].map(lambda x: x[2:6] if len(x) > 6 else x[2:]).astype(int)
+dhs_merged["DHSYEAR"] = (
+    dhs_merged["DHSYEAR"].map(lambda x: x[2:6] if len(x) > 6 else x[2:]).astype(int)
+)
 
 # correct survey years for BEN and CIV  based on known discrepancies
 dhs_merged.loc[dhs_merged["iso3"] == "BEN", "DHSYEAR"] = 2011

@@ -1,21 +1,22 @@
 """
-This script summarizes population by model agreement and urbanization class. 
-It reads spatial agreement maps, merges population density rasters for countries, aligns them, 
+This script summarizes population by model agreement and urbanization class.
+It reads spatial agreement maps, merges population density rasters for countries, aligns them,
 and calculates the total population and percentage population within each urbanization class.
 """
+
 import os
 
 import pandas as pd
 import rioxarray as rxr
 from rasterio.enums import Resampling
-from rasterio.merge import merge as merge_arrays
+from rioxarray.merge import merge_arrays
 
-from config import SMOD_FILE, PROCESSED_DIR, EXTERNAL_DIR
+from config import EXTERNAL_DIR, PROCESSED_DIR, SMOD_FILE
 
 # custom imports
-from modules import sampling
+from modules import utils
 
-countries = sampling.countries
+countries = utils.countries["alpha-3"].to_list()
 
 ############################################################################################
 #### Summarise population by model agreement and urbanisation class
@@ -26,7 +27,7 @@ ds = (
     rxr.open_rasterio(
         os.path.join(
             PROCESSED_DIR,
-            "pixel-wise/quintiles/unpooled/majority",
+            "pixel-wise/quintiles/unpooled/partial-overlap",
             "spatial_agreement_map_m.tif",
         ),
         masked=True,
@@ -42,7 +43,7 @@ popn = merge_arrays(
             f"{EXTERNAL_DIR}/population/{country.lower()}_ppp_2020_1km_Aggregated.tif",
             masked=True,
         ).squeeze()
-        for country in countries.values()
+        for country in countries
     ]
 )
 # align population raster to agreement map
@@ -72,3 +73,10 @@ stats["pct_popn"] = (
 ) * 100
 
 stats["pct_popn"] = stats["pct_popn"].round(1)
+
+stats.to_csv(
+    os.path.join(
+        PROCESSED_DIR, "pixel-wise/quintiles/unpooled/", "population_stats.csv"
+    ),
+    index=False,
+)

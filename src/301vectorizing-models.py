@@ -1,6 +1,7 @@
 """
 This script generates vector layers for each country with aggregated (admin 2) wealth indices for each model.
 """
+
 import os
 
 import rioxarray as rxr
@@ -10,14 +11,16 @@ from config import INTERIM_DIR, MODEL_NAMES
 # custom imports
 from modules import sampling, utils
 
-countries = sampling.countries
+countries = utils.countries["name"].to_list()
 
+# Create output directories if they don't exist
+os.makedirs(os.path.join(INTERIM_DIR, "vectorized"), exist_ok=True)
 
 ##########################################################################################
 #### Generate vector layers for each country with aggregated wealth indices for each model
 ##########################################################################################
 
-for country in countries.keys():
+for country in countries:
     print(f"Aggregating indices for {country}")
     print("*" * 50)
 
@@ -30,13 +33,13 @@ for country in countries.keys():
         print(f"Vectorizing {model} model")
         # get the rasterized model
         raster = rxr.open_rasterio(
-            os.path.join(INTERIM_DIR, "rasterized", f"{model}_{country}.tif"),
+            os.path.join(INTERIM_DIR, "rasterized", model, f"{model}_{country}.tif"),
             masked=True,
         ).squeeze()
         # apply weighted aggregation and export layer
         gdf = sampling.weighted_aggregation(raster, gdf, model, country)
         gdf.to_file(
-            os.path.join(INTERIM_DIR, "vectorized", "admin_indices.gpkg"),
+            os.path.join(INTERIM_DIR, "vectorized", "admin_predictions.gpkg"),
             layer=f"{country}_models",
         )
     print("*" * 50)

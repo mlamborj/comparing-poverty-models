@@ -456,7 +456,10 @@ def spatial_alignment(
             )
         else:
             input_path = os.path.join(
-                INTERIM_DIR, "rasterized", model, f"{model}_{country}.tif",
+                INTERIM_DIR,
+                "rasterized",
+                model,
+                f"{model}_{country}.tif",
             )
         # read the raster for the model and country
         rasters[model] = (
@@ -465,7 +468,7 @@ def spatial_alignment(
                 masked=True,
             )
             .squeeze()
-            .drop("band")
+            .drop_vars("band")
         )
 
     if resolution == "Lee":
@@ -511,9 +514,7 @@ def spatial_alignment(
     return rasters
 
 
-def align_dhs(
-    dhs: xr.DataArray, model_name: str, country: str
-) -> xr.DataArray:
+def align_dhs(dhs: xr.DataArray, model_name: str, country: str) -> xr.DataArray:
     """Aligns the DHS raster to the specified model raster.
 
     Args:
@@ -529,7 +530,7 @@ def align_dhs(
         raster_path = os.path.join(
             INTERIM_DIR,
             "raster_stacks",
-            "majority_ensemble",
+            "partial-overlap",
             f"{country}_ensemble.tif",
         )
     elif model_name.endswith("ensemble"):

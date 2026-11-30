@@ -1,6 +1,7 @@
 """
 This script generates unanimous-vote ensemble vector layers for each country with quantile classes and agreement scores at admin 2 for each country.
 """
+
 import os
 
 import geopandas as gpd
@@ -10,21 +11,28 @@ from config import INTERIM_DIR, MODEL_NAMES, PROCESSED_DIR
 from modules import model_agreement as ma
 
 # custom imports
-from modules import sampling
+from modules import sampling, utils
 
-countries = sampling.countries
+countries = utils.countries["name"].to_list()
+
+# Create output directory if it doesn't exist
+out_path = os.path.join(PROCESSED_DIR, "admin-2/quintiles/unpooled/full-overlap")
+os.makedirs(
+    out_path,
+    exist_ok=True,
+)
 
 ############################################################################################
 #### Determine pixels overlapping in at least 2 models and calculate quantiles for each model
 ############################################################################################
 
-for country in countries.keys():
+for country in countries:
     print(f"Processing {country}")
     print("*" * 50)
 
     # get admin-level indices
     vectors = gpd.read_file(
-        os.path.join(INTERIM_DIR, "vectorized", "admin_indices.gpkg"),
+        os.path.join(INTERIM_DIR, "vectorized", "admin_predictions.gpkg"),
         layer=f"{country}_models",
     )
     indices = [col for col in vectors.columns if col.endswith("index")]
@@ -55,7 +63,7 @@ for country in countries.keys():
     )
     # export spatial agreement vector
     vectors.to_file(
-        os.path.join(INTERIM_DIR, "vectorized", "unanimous", "model_agreement.gpkg"),
+        os.path.join(out_path, "model_agreement.gpkg"),
         layer=f"{country}_models",
         driver="GPKG",
         index=False,
@@ -66,16 +74,13 @@ print("All countries completed.")
 #### Calculate summary statistics for unanimous-vote ensemble by country
 ####################################################################################
 # merge all the country ensemble maps into a single dataframe
-out_path = os.path.join(PROCESSED_DIR, "admin-2/quintiles/unpooled/unanimous")
 vectors = pd.concat(
     [
         gpd.read_file(
-            os.path.join(
-                INTERIM_DIR, "vectorized", "unanimous", "model_agreement.gpkg"
-            ),
+            os.path.join(out_path, "model_agreement.gpkg"),
             layer=f"{country}_models",
         )
-        for country in countries.keys()
+        for country in countries
     ]
 )
 vectors.to_file(os.path.join(out_path, "admin_ensembles.geojson"), driver="GeoJSON")
@@ -84,7 +89,7 @@ print("Unanimous-vote ensemble map completed.")
 print("Calculating summary statistics")
 
 stats = {"ensemble_stats": pd.DataFrame(), "agreement_stats": pd.DataFrame()}
-country_list = list(countries.keys()) + ["overall"]
+country_list = list(countries) + ["overall"]
 
 for k, df in stats.items():
     col = "unanimous" if k == "ensemble_stats" else "agreement"
@@ -108,7 +113,7 @@ for k, df in stats.items():
     )
 
     for country in country_list:
-        if country not in countries.keys():
+        if country not in countries:
             print("Summarising overall statistics")
             vector = vectors.copy()
         else:
@@ -117,9 +122,7 @@ for k, df in stats.items():
 
         # calculate admin stats for each class
         freq_table = ma.frequency_table(vector[col], classes=classes)
-        freq_table.loc[:, "Country"] = (
-            country if country in countries.keys() else "Overall"
-        )
+        freq_table.loc[:, "Country"] = country if country in countries else "Overall"
         freq_table = (
             freq_table.pivot(index="Country", columns="value", values="proportion")
             .reset_index()

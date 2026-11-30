@@ -1,9 +1,11 @@
 """
 This script generates unanimous-vote ensemble maps and spatial agreement maps for each country, as well as summary statistics for each map.
 """
+
 import os
 from glob import glob
 
+import numpy as np
 import pandas as pd
 import rioxarray as rxr
 import xarray as xr
@@ -15,18 +17,25 @@ from modules import model_agreement as ma
 # custom imports
 from modules import sampling, utils
 
-countries = sampling.countries
+countries = utils.countries
+
+# create output directories if they don't exist
+os.makedirs(os.path.join(INTERIM_DIR, "raster_stacks/full-overlap"), exist_ok=True)
+os.makedirs(
+    os.path.join(PROCESSED_DIR, "pixel-wise/quintiles/unpooled/full-overlap"),
+    exist_ok=True,
+)
 
 ############################################################################################
 #### Calculate quantiles for each model on a country-by-country basis, then compare
 #### overlapping pixels across models for each country, generating spatial agreement maps
 ############################################################################################
 
-for country in countries.keys():
-    print(f"Processing {country}")
+for _, country in countries.iterrows():
+    print(f"Processing {country['name']}")
     print("*" * 50)
     # align rasters to each other and resample to the same resolution
-    rasters = sampling.spatial_alignment(country, resolution="Lee")
+    rasters = sampling.spatial_alignment(country["name"], resolution="Lee")
     # generate mask showing which pixels to include in the analysis (i.e., all models overlapping)
     mask = sampling.coincident_pixels(rasters, full_overlap=True)
     # calculate quantiles for each model
@@ -34,7 +43,7 @@ for country in countries.keys():
     for model_name in MODEL_NAMES:
         print(f"Generating wealth quantiles for {model_name}")
 
-        da = rasters.sel(model=model_name).squeeze().drop("model")
+        da = rasters.sel(model=model_name).squeeze().drop_vars("model")
         # # calculate quantiles, ignoring McCallum's model
         quantiles[model_name] = (
             da if model_name == "McCallum" else sampling.generate_quantiles(da, q=5)
@@ -53,7 +62,7 @@ for country in countries.keys():
     # determine unanimous class label (i.e., pixel value with unanimous vote of models)
     ma.unanimous_mode(quantiles).rio.to_raster(
         os.path.join(
-            INTERIM_DIR, "raster_stacks/full-overlap", f"{country}_ensemble.tif"
+            INTERIM_DIR, "raster_stacks/full-overlap", f"{country['name']}_ensemble.tif"
         )
     )
     ############################################################################################
@@ -62,7 +71,9 @@ for country in countries.keys():
     print("Calculating spatial agreement\n")
     # determine spatial agreement (i.e., no. of models in agreement per pixel)
     ma.calculate_mode(quantiles, return_freq=True).rio.to_raster(
-        os.path.join(INTERIM_DIR, "raster_stacks/full-overlap", f"{country}_agrmnt.tif")
+        os.path.join(
+            INTERIM_DIR, "raster_stacks/full-overlap", f"{country['name']}_agrmnt.tif"
+        )
     )
 print("All countries completed.")
 
@@ -78,7 +89,12 @@ raster_dir = glob(
 rasters = merge_arrays(
     [(rxr.open_rasterio(raster, masked=True).squeeze()) for raster in raster_dir]
 )
-rasters.rio.to_raster(os.path.join(out_path, "unanimous_ensemble_map.tif"))
+# remove _FillValue attribute to avoid issues when saving
+rasters.attrs.pop("_FillValue", None)
+rasters = rasters.rio.write_nodata(np.nan, encoded=True)
+rasters.rio.to_raster(
+    os.path.join(out_path, "unanimous_ensemble_map.tif"), compress="LZW"
+)
 print("Unanimous-vote ensemble map completed.")
 
 print("Calculating summary statistics for the unanimous-vote ensemble")
@@ -88,7 +104,7 @@ stats = pd.DataFrame()
 raster_dir.append(os.path.join(out_path, "unanimous_ensemble_map.tif"))
 for raster in raster_dir:
     country = os.path.basename(raster).split("_")[0]
-    if country not in countries.keys():
+    if country not in countries["name"].values:
         print("Summarising overall statistics")
     else:
         print(f"Summarising statistics for {country}")
@@ -118,7 +134,7 @@ for raster in raster_dir:
             # classes={1: "Poor", 2: "Average", 3: "Richer"},
         )
         freq_table.loc[:, "Country"] = (
-            country if country in countries.keys() else "Overall"
+            country if country in countries["name"].values else "Overall"
         )
         freq_table = (
             freq_table.pivot(index="Country", columns="value", values="proportion")
@@ -148,7 +164,12 @@ raster_dir = glob(
 rasters = merge_arrays(
     [rxr.open_rasterio(raster, masked=True).squeeze() for raster in raster_dir]
 )
-rasters.rio.to_raster(os.path.join(out_path, "spatial_agreement_map_u.tif"))
+# remove _FillValue attribute to avoid issues when saving
+rasters.attrs.pop("_FillValue", None)
+rasters = rasters.rio.write_nodata(np.nan, encoded=True)
+rasters.rio.to_raster(
+    os.path.join(out_path, "spatial_agreement_map_u.tif"), compress="LZW"
+)
 print("Spatial agreement map completed.")
 
 print("Calculating summary statistics for spatial agreement")
@@ -156,7 +177,7 @@ stats = pd.DataFrame()
 raster_dir.append(os.path.join(out_path, "spatial_agreement_map_u.tif"))
 for raster in raster_dir:
     country = os.path.basename(raster).split("_")[0]
-    if country not in countries.keys():
+    if country not in countries["name"].values:
         print("Summarising overall statistics")
     else:
         print(f"Summarising statistics for {country}")
@@ -185,7 +206,7 @@ for raster in raster_dir:
             },
         )
         freq_table.loc[:, "Country"] = (
-            country if country in countries.keys() else "Overall"
+            country if country in countries["name"].values else "Overall"
         )
         freq_table = (
             freq_table.pivot(index="Country", columns="value", values="proportion")

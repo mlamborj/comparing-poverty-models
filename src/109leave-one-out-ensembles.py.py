@@ -1,7 +1,8 @@
 """
-This script generates leave-one-out ensemble models for each country by calculating the majority vote of the remaining two models. 
+This script generates leave-one-out ensemble models for each country by calculating the majority vote of the remaining two models.
 It then evaluates the performance of these ensembles against the latest DHS benchmarks and saves the results to a CSV file.
 """
+
 import os
 
 import pandas as pd
@@ -15,6 +16,9 @@ from modules import model_agreement as ma
 from modules import sampling, utils
 
 countries = utils.countries["name"].to_list()
+
+# create output directories if they don't exist
+os.makedirs(os.path.join(INTERIM_DIR, "raster_stacks/leave-one-out"), exist_ok=True)
 
 ############################################################################################
 #### Determine pixels in the partial overlap of the 3 models and calculate quantiles
@@ -41,9 +45,7 @@ for country in countries:
         da = rasters.sel(model=model_name).squeeze().drop_vars("model")
         # calculate quantiles, ignoring McCallum's model
         quantiles[model_name] = (
-            da 
-            if model_name == "McCallum" 
-            else sampling.generate_quantiles(da, q=5)
+            da if model_name == "McCallum" else sampling.generate_quantiles(da, q=5)
         )
     # stack rasters along the 'model' dimension
     quantiles = (
@@ -75,7 +77,7 @@ print("All countries completed.")
 ############################################################################################
 out_path = os.path.join(PROCESSED_DIR, "pixel-wise/quintiles/unpooled")
 class_stats = pd.DataFrame()
- 
+
 # load latest DHS raster
 dhs = rxr.open_rasterio(
     os.path.join(INTERIM_DIR, "rasterized", "DHS", "DHS_latest.tif"), masked=True
@@ -84,11 +86,11 @@ dhs = rxr.open_rasterio(
 for k, v in combinations.items():
     print("*" * 50)
     print(f"Processing stats for {v} ensemble")
-    print("*" * 50)   
-    
+    print("*" * 50)
+
     for country in countries:
         print(f"{country}:")
-    
+
         rasters = []
         aligned = sampling.align_dhs(dhs, model_name=f"{k}_ensemble", country=country)
         # generate mask showing which pixels to include in the analysis (i.e., only where the 2 models overlap)
@@ -109,10 +111,7 @@ for k, v in combinations.items():
 
         # quantiles dataframe for DHS and model
         df = (
-            da.to_dataset(dim="model")
-            .to_dataframe()
-            .dropna()
-            .reset_index(drop=True)
+            da.to_dataset(dim="model").to_dataframe().dropna().reset_index(drop=True)
         )[["DHS", f"{k}_ensemble", "smod"]]
 
         # calculate model performance metrics
@@ -133,9 +132,9 @@ stats = (
 )
 
 # combine full ensemble metrics
-base_models = pd.read_csv(os.path.join(PROCESSED_DIR, out_path, "DHS_metrics_latest.csv"))[
-    ["Country", "Cluster", "metric", "Ensemble"]
-]
+base_models = pd.read_csv(
+    os.path.join(PROCESSED_DIR, out_path, "DHS_metrics_latest.csv")
+)[["Country", "Cluster", "metric", "Ensemble"]]
 stats = pd.merge(
     base_models[base_models["metric"] != "correlation"],
     stats,

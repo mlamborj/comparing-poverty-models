@@ -1,6 +1,7 @@
 """
 This script calculates the pairwise correlation between models for each country and saves the results to a CSV file.
 """
+
 import os
 
 import pandas as pd
@@ -11,7 +12,7 @@ from modules import model_agreement as ma
 # custom imports
 from modules import sampling, utils
 
-countries = sampling.countries
+countries = utils.countries["name"].to_list()
 
 ############################################################################################
 #### Determine pixels overlapping in the model pair and calculate model correlation
@@ -19,7 +20,7 @@ countries = sampling.countries
 out_path = os.path.join(PROCESSED_DIR, "pixel-wise/quintiles/unpooled")
 stats = pd.DataFrame()
 
-for country in countries.keys():
+for country in countries:
     print(f"Processing {country}")
     print("*" * 50)
     # align rasters to each other and resample to the same resolution
@@ -35,10 +36,6 @@ for country in countries.keys():
             .dropna()
             .reset_index(drop=True)
         )[[x, y, "smod"]]
-        # df.loc[:, ["Country", "Models"]] = (
-        #     country,
-        #     pair,
-        # )  # todo scatter plot to visualise correlation
 
         print(f"Model correlation for {pair}")
 

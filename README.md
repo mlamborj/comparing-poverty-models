@@ -20,11 +20,11 @@ Install the required packages from `requirements.txt` into a virtual environment
 
 ### Downloads
 1. Download wealth predictions by the three models from the links provided and extract into `./data/raw/<MODEL_NAME>`.
-For Yeh's model get the two files `cluster_pred_dhs_indices_gadm2.csv` and `./data/raw/Yeh/dhs_wealth_index.csv`.
+For Yeh's model get the three files `cluster_pred_dhs_indices_gadm2.csv`, `dhs_clusters.csv` and `dhs_wealth_index.csv`.
 2. Download zipped DHS files for each country and model as listed in `./data/external/country_list.csv`. For each country
 you need both the household recode `.dta` and shapefile `.shp`. These two zip files should automatically be zipped together
-at download. Save all files into `./data/external/DHS/<COUNTRY_NAME>`, e.g. for Angola 2015 DHS: `./data/external/DHS/Angola/AO_2015-16_DHS_10072024_1356_207343.zip`. *DO NOT EXTRACT THE ZIP FILES*.
-3. Download 1km unconstrained population density and population count rasters (.tif) for 2020 for each country. Save all `.tif` files to `./data/external/population`.
+at download. Save all files into `./data/external/DHS/<COUNTRY_NAME>`, e.g. for Angola 2015 DHS: `./data/external/DHS/Angola/AO_2015-16_DHS_10072024_1356_207343.zip`. *No need to extract the zip files*.
+3. Download 1km unconstrained population density and population count rasters for 2020 for each country. Save all `.tif` files to `./data/external/population`.
 4. Extract `SMOD.zip` to `./data/raw/SMOD`.
 
 ### Execution

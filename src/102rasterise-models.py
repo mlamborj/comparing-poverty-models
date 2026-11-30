@@ -2,6 +2,7 @@
 This script generates raster maps for each model from the published model predictions, and the original indices from the compiled DHS surveys.
 The raster maps are saved as geotiffs in the `INTERIM_DIR/rasterized` directory.
 """
+
 import os
 import warnings
 
@@ -25,6 +26,13 @@ model_list = {
     "DHS_contemporary": sampling.dhs_model,
     "DHS_latest": sampling.dhs_model,
 }
+
+# Create output directories if they don't exist
+for name in model_list:
+    if name.startswith("DHS"):
+        (INTERIM_DIR / "rasterized" / "DHS").mkdir(parents=True, exist_ok=True)
+    else:
+        (INTERIM_DIR / "rasterized" / name).mkdir(parents=True, exist_ok=True)
 
 #########################################################################################
 #### Generate raster maps for each model from model predictions and save as geotiffs
@@ -54,15 +62,13 @@ for name, model in model_list.items():
         )
     else:
         # Generate maps for each model and country combination
-        for country in countries.keys():
+        for country in countries:
             print(f"{country}")
 
             model(country).rio.to_raster(
-                os.path.join(INTERIM_DIR, "rasterized", f"{name}_{country}.tif"),
+                os.path.join(INTERIM_DIR, "rasterized", name, f"{name}_{country}.tif"),
                 compress="lzw",
             )
-
-    print("*" * 50)
 
 #########################################################################################
 #### Generate raster maps for the original indices from the common DHS surveys
@@ -70,8 +76,12 @@ for name, model in model_list.items():
 
 index_dir = os.path.join(RAW_DIR, "DHS", "common")
 
-hwi = pd.read_csv(os.path.join(index_dir, "DHS_HWI.csv")).drop(columns=["country", 'DHSYEAR'])
-rwi = pd.read_csv(os.path.join(index_dir, "DHS_RWI.csv")).drop(columns=["country", 'DHSYEAR'])
+hwi = pd.read_csv(os.path.join(index_dir, "DHS_HWI.csv")).drop(
+    columns=["country", "DHSYEAR"]
+)
+rwi = pd.read_csv(os.path.join(index_dir, "DHS_RWI.csv")).drop(
+    columns=["country", "DHSYEAR"]
+)
 iwi = pd.read_csv(os.path.join(index_dir, "DHS_IWI.csv"))
 
 # merge dataframe on common DHS clusters
@@ -88,4 +98,4 @@ for index in ["iwi", "rwi", "hwi"]:
         compress="lzw",
     )
 
-print("Raster maps completed.")
+print("\nRaster maps completed.")

@@ -1,13 +1,14 @@
 """
 This script calculates model performance metrics against contemporary DHS benchmarks for each model/country and saves the results to a CSV file.
 """
+
 import os
 
 import pandas as pd
-import xarray as xr
 import rioxarray as rxr
+import xarray as xr
 
-from config import SMOD_FILE, INTERIM_DIR, MODEL_NAMES, PROCESSED_DIR
+from config import INTERIM_DIR, MODEL_NAMES, PROCESSED_DIR
 from modules import model_agreement as ma
 
 # custom imports

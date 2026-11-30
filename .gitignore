@@ -85,7 +85,9 @@ target/
 .venv/
 
 # Exclude trained models
-/models/
+models/
+references/
+
 
 # exclude data from source control by default
 data/
@@ -93,3 +95,6 @@ data-Yeh-resolution/
 
 # exclude deprecated files
 src/4*.py
+
+# metadata files
+*.tif.aux.xml
