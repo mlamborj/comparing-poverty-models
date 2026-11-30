@@ -14,6 +14,7 @@ All the data used in these analyses are available from online repositories and c
 - <a href=https://doi.org/10.7910/DVN/5OGWYM>International wealth index (IWI) </a>poverty maps by Lee and Braithwaite (2022).
 - <a href=https://github.com/sustainlab-group/africa_poverty>Harmonized wealth index </a>by Yeh et al. (2020).
 - <a href=https://hub.worldpop.org/>WorldPop </a>raster files for 2020.
+- <a href=https://human-settlement.emergency.copernicus.eu/ghs_smod2019.php/>Global Human Settlement Layer </a> for 2019.
 
 ## Instructions
 Install the required packages from `requirements.txt` into a virtual environment.
@@ -25,7 +26,7 @@ For Yeh's model get the three files `cluster_pred_dhs_indices_gadm2.csv`, `dhs_c
 you need both the household recode `.dta` and shapefile `.shp`. These two zip files should automatically be zipped together
 at download. Save all files into `./data/external/DHS/<COUNTRY_NAME>`, e.g. for Angola 2015 DHS: `./data/external/DHS/Angola/AO_2015-16_DHS_10072024_1356_207343.zip`. *No need to extract the zip files*.
 3. Download 1km unconstrained population density and population count rasters for 2020 for each country. Save all `.tif` files to `./data/external/population`.
-4. Extract `SMOD.zip` to `./data/raw/SMOD`.
+4. Download the GHSL raster and extract  to `./data/external/`.
 
 ### Execution
 Run the scripts in `./src/` in order from 100 - 110 to generate the data for figures.
